@@ -1,0 +1,9 @@
+.env
+*.secret
+alertmanager/secrets.d/
+scripts/digest.env
+scripts/digest.log
+*.bak
+*.pre-*
+__pycache__/
+*.pyc

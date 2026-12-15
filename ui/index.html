@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oche Solar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c11;
+    --bg-elev: #0f1520;
+    --panel: #141b28;
+    --panel2: #1c2534;
+    --line: #243147;
+    --txt: #eef2f8;
+    --mute: #7a8fa8;
+    --mute2: #5a6c84;
+    --pv: #f5a524;        /* amber for sun / PV */
+    --battery: #22c55e;   /* green for battery */
+    --battery-low: #f97316;
+    --battery-crit: #ef4444;
+    --grid: #38bdf8;      /* sky blue for grid */
+    --load: #c084fc;      /* purple for load */
+    --ok: #22c55e;
+    --warn: #f97316;
+    --err: #ef4444;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --shadow: 0 1px 2px rgba(0,0,0,.1), 0 8px 24px rgba(0,0,0,.25);
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f3f6fa;
+      --bg-elev: #fff;
+      --panel: #ffffff;
+      --panel2: #f1f5fa;
+      --line: #e1e8f0;
+      --txt: #0b1220;
+      --mute: #5a6b83;
+      --mute2: #8c9bb0;
+      --shadow: 0 1px 2px rgba(10,20,40,.04), 0 8px 24px rgba(10,20,40,.06);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(circle at 15% -10%, rgba(245,165,36,.08), transparent 45%),
+      radial-gradient(circle at 85% 110%, rgba(56,189,248,.06), transparent 45%),
+      var(--bg);
+    color:var(--txt);
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
+
+  /* ───────── Header ───────── */
+  header{
+    padding:18px 24px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+    max-width:1400px;
+    margin:0 auto;
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand-logo{
+    width:36px;height:36px;border-radius:10px;
+    background:linear-gradient(135deg,var(--pv),#ff6b35);
+    display:grid;place-items:center;
+    box-shadow:0 4px 12px rgba(245,165,36,.3);
+  }
+  .brand h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .brand small{display:block;color:var(--mute);font-size:12px;margin-top:1px;font-weight:500}
+  .pills{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:12px;font-weight:600;
+    padding:6px 10px;border-radius:999px;
+    border:1px solid var(--line);
+    color:var(--mute);
+    background:var(--bg-elev);
+  }
+  .pill svg{width:12px;height:12px}
+  .pill.ok{color:var(--ok);border-color:rgba(34,197,94,.3);background:rgba(34,197,94,.08)}
+  .pill.warn{color:var(--warn);border-color:rgba(249,115,22,.3);background:rgba(249,115,22,.08)}
+  .pill.err{color:var(--err);border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.08)}
+  .pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* ───────── Layout ───────── */
+  main{max-width:1400px;margin:0 auto;padding:0 24px 32px}
+  .layout{display:grid;grid-template-columns:1fr;gap:16px}
+  @media (min-width:980px){.layout{grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr)}}
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:18px 20px;
+    box-shadow:var(--shadow);
+  }
+  .card h2{
+    margin:0 0 16px;font-size:11px;font-weight:700;
+    color:var(--mute);letter-spacing:.14em;text-transform:uppercase;
+    display:flex;align-items:center;gap:8px;
+  }
+  .card h2 svg{width:14px;height:14px;color:var(--mute2)}
+  .card .h-actions{margin-left:auto;display:flex;gap:6px;align-items:center}
+
+  /* ───────── Flow diagram ───────── */
+  .flow-card{position:relative;overflow:hidden}
+  .flow-card::before{
+    content:"";position:absolute;inset:0;
+    background: radial-gradient(ellipse at 50% 100%, rgba(245,165,36,.04), transparent 60%);
+    pointer-events:none;
+  }
+  .flow-svg{display:block;width:100%;height:auto;max-height:540px}
+  .scene-label{fill:var(--mute);font-size:10px;font-weight:700;letter-spacing:.18em;text-anchor:middle;text-transform:uppercase}
+  .scene-value{fill:var(--txt);font-size:18px;font-weight:700;text-anchor:middle;font-family:'JetBrains Mono'}
+  .scene-sub{fill:var(--mute2);font-size:11px;text-anchor:middle;font-weight:500}
+  .scene-screen{fill:var(--pv);font-size:11px;font-weight:700;letter-spacing:.14em;text-anchor:middle;font-family:'JetBrains Mono';text-transform:uppercase}
+  .scene-node .scene-value{transition:fill .3s}
+  .scene-node.active .scene-value{fill:currentColor}
+  .scene-node.pv.active{color:var(--pv)}
+  .scene-node.battery.active{color:var(--battery)}
+  .scene-node.battery.active.low{color:var(--battery-low)}
+  .scene-node.battery.active.crit{color:var(--battery-crit)}
+  .scene-node.grid.active{color:var(--grid)}
+  .scene-node.load.active{color:var(--load)}
+  .particles{transition:opacity .4s}
+  .particles.on{opacity:1}
+
+  /* ───────── Summary cards ───────── */
+  .summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:4px}
+  @media (min-width:640px){.summary{grid-template-columns:repeat(4,1fr)}}
+  .stat{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius-sm);
+    padding:12px 14px;
+    position:relative;overflow:hidden;
+  }
+  .stat .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .stat .top .label{font-size:10px;font-weight:700;color:var(--mute);letter-spacing:.14em;text-transform:uppercase}
+  .stat .top .ico{width:16px;height:16px;color:var(--mute2)}
+  .stat.pv .ico,.stat.pv .accent{color:var(--pv)}
+  .stat.load .ico,.stat.load .accent{color:var(--load)}
+  .stat.grid .ico,.stat.grid .accent{color:var(--grid)}
+  .stat.battery .ico,.stat.battery .accent{color:var(--battery)}
+  .stat .val{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.1;font-family:'JetBrains Mono'}
+  .stat .unit{font-size:12px;color:var(--mute);margin-left:4px;font-weight:500}
+  .stat .sub{font-size:11px;color:var(--mute);margin-top:4px}
+
+  /* ───────── Battery bar ───────── */
+  .batt-bar{
+    width:100%;height:6px;border-radius:999px;background:var(--panel2);
+    overflow:hidden;margin-top:8px;
+  }
+  .batt-fill{
+    height:100%;background:linear-gradient(90deg,var(--battery),var(--battery));
+    transition:width .5s;
+  }
+  .batt-fill.low{background:linear-gradient(90deg,var(--battery-low),var(--battery-low))}
+  .batt-fill.crit{background:linear-gradient(90deg,var(--battery-crit),var(--battery-crit))}
+
+  /* ───────── Totals strip ───────── */
+  .totals{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media (min-width:640px){.totals{grid-template-columns:repeat(4,1fr)}}
+  .total{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius-sm);
+    padding:14px;
+  }
+  .total .label{font-size:10px;font-weight:700;color:var(--mute);letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+  .total .label svg{width:12px;height:12px}
+  .total .val{font-size:24px;font-weight:700;margin-top:6px;font-family:'JetBrains Mono'}
+  .total .val .u{font-size:12px;color:var(--mute);font-weight:500;margin-left:3px}
+
+  /* ───────── Battery deep-dive ───────── */
+  .bdd{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media (min-width:580px){.bdd{grid-template-columns:repeat(4,1fr)}}
+  .bdd .stat{padding:10px 12px}
+  .bdd .stat .val{font-size:18px}
+
+  /* ───────── Points table ───────── */
+  .pts-wrap{overflow:auto;max-height:420px;border-radius:var(--radius-sm);border:1px solid var(--line)}
+  .pts-table{width:100%;border-collapse:collapse;font-size:13px}
+  .pts-table thead{position:sticky;top:0;background:var(--panel2);z-index:1}
+  .pts-table th{padding:10px 12px;text-align:left;font-size:10px;font-weight:700;color:var(--mute);letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+  .pts-table td{padding:8px 12px;border-bottom:1px solid var(--line)}
+  .pts-table tr:last-child td{border-bottom:none}
+  .pts-table tr:hover td{background:var(--panel2)}
+  .pts-table .r{text-align:right;font-family:'JetBrains Mono';font-weight:500}
+  .pts-table .unit{color:var(--mute);font-weight:400;font-family:'JetBrains Mono';font-size:12px}
+  .pts-table .dev{color:var(--mute);font-size:11px;font-family:'JetBrains Mono'}
+  .filter{
+    background:var(--bg-elev);color:var(--txt);
+    border:1px solid var(--line);border-radius:8px;
+    padding:6px 10px 6px 30px;font-size:12px;
+    width:200px;max-width:100%;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%237a8fa8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6.5' cy='6.5' r='5'/%3E%3Cpath d='m13 13-3-3'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:10px center;
+  }
+  .filter:focus{outline:none;border-color:var(--pv)}
+
+  .foot{text-align:center;margin-top:20px;color:var(--mute);font-size:12px}
+  .foot a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--line)}
+  .foot a:hover{color:var(--txt)}
+
+  /* ───────── Icon strokes ───────── */
+  .i{width:16px;height:16px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+
+  .err-banner{
+    background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);
+    color:var(--err);padding:10px 14px;border-radius:var(--radius-sm);
+    font-size:13px;margin-bottom:12px;display:flex;align-items:center;gap:8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">
+      <svg class="i" style="stroke:#fff;width:20px;height:20px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    </div>
+    <div>
+      <h1>Oche Solar</h1>
+      <small id="plant">—</small>
+    </div>
+  </div>
+  <div class="pills">
+    <span id="grid_status" class="pill"><span class="dot"></span>grid: —</span>
+    <span id="status" class="pill"><span class="dot"></span>loading…</span>
+    <span id="ts" class="pill">
+      <svg class="i" style="width:12px;height:12px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      <span id="ts_text">—</span>
+    </span>
+  </div>
+</header>
+
+<main>
+  <div id="err_banner" style="display:none" class="err-banner">
+    <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+    <span id="err_text"></span>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT: Energy flow -->
+    <section class="card flow-card">
+      <h2>
+        <svg class="i" viewBox="0 0 24 24"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+        Energy flow
+        <div class="h-actions">
+          <span class="pill" id="flow_mode">—</span>
+        </div>
+      </h2>
+
+      <svg class="flow-svg" viewBox="0 0 900 540" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="sun-grad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fff2c7"/>
+            <stop offset="40%" stop-color="#ffd166"/>
+            <stop offset="100%" stop-color="#f5a524"/>
+          </radialGradient>
+          <linearGradient id="panel-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#1e3a5f"/>
+            <stop offset="100%" stop-color="#0f1f33"/>
+          </linearGradient>
+          <linearGradient id="inverter-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#1f2a3b"/>
+            <stop offset="100%" stop-color="#0d1420"/>
+          </linearGradient>
+          <linearGradient id="battery-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#1b2534"/>
+            <stop offset="100%" stop-color="#0c1220"/>
+          </linearGradient>
+          <linearGradient id="battery-fill-grad" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="var(--battery)"/>
+            <stop offset="100%" stop-color="#4ade80"/>
+          </linearGradient>
+          <radialGradient id="hub-glow2" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="var(--pv)" stop-opacity=".18"/>
+            <stop offset="100%" stop-color="var(--pv)" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+
+        <!-- subtle sky background vignette -->
+        <ellipse cx="450" cy="120" rx="320" ry="60" fill="url(#hub-glow2)"/>
+
+        <!-- ─── Connection paths (behind nodes) ─── -->
+        <g fill="none" stroke-dasharray="4 6" stroke-width="1.5" opacity=".35">
+          <path id="guide_pv"       stroke="var(--pv)"      d="M 450 170 L 450 280"/>
+          <path id="guide_load"     stroke="var(--load)"    d="M 200 350 Q 320 340 400 320"/>
+          <path id="guide_grid"     stroke="var(--grid)"    d="M 700 350 Q 580 340 500 320"/>
+          <path id="guide_batt"     stroke="var(--battery)" d="M 450 360 L 450 445"/>
+        </g>
+
+        <!-- ─── Particle paths (hidden guides for animateMotion) ─── -->
+        <defs>
+          <path id="path_pv_fwd"      d="M 450 170 L 450 280"/>
+          <path id="path_load_fwd"    d="M 400 320 Q 320 340 200 350"/>
+          <path id="path_grid_imp"    d="M 700 350 Q 580 340 500 320"/>
+          <path id="path_grid_exp"    d="M 500 320 Q 580 340 700 350"/>
+          <path id="path_batt_chg"    d="M 450 360 L 450 445"/>
+          <path id="path_batt_dis"    d="M 450 445 L 450 360"/>
+        </defs>
+
+        <!-- ─── Animated particles (shown/hidden by JS) ─── -->
+        <g id="parts_pv" class="particles pv" opacity="0">
+          <circle r="5" fill="var(--pv)"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#path_pv_fwd"/></animateMotion></circle>
+          <circle r="4" fill="var(--pv)" opacity=".7"><animateMotion dur="1.8s" begin="-0.6s" repeatCount="indefinite"><mpath href="#path_pv_fwd"/></animateMotion></circle>
+          <circle r="3" fill="var(--pv)" opacity=".5"><animateMotion dur="1.8s" begin="-1.2s" repeatCount="indefinite"><mpath href="#path_pv_fwd"/></animateMotion></circle>
+        </g>
+        <g id="parts_load" class="particles load" opacity="0">
+          <circle r="5" fill="var(--load)"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#path_load_fwd"/></animateMotion></circle>
+          <circle r="4" fill="var(--load)" opacity=".7"><animateMotion dur="2s" begin="-0.7s" repeatCount="indefinite"><mpath href="#path_load_fwd"/></animateMotion></circle>
+          <circle r="3" fill="var(--load)" opacity=".5"><animateMotion dur="2s" begin="-1.4s" repeatCount="indefinite"><mpath href="#path_load_fwd"/></animateMotion></circle>
+        </g>
+        <g id="parts_grid_imp" class="particles grid" opacity="0">
+          <circle r="5" fill="var(--grid)"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#path_grid_imp"/></animateMotion></circle>
+          <circle r="4" fill="var(--grid)" opacity=".7"><animateMotion dur="2s" begin="-0.7s" repeatCount="indefinite"><mpath href="#path_grid_imp"/></animateMotion></circle>
+          <circle r="3" fill="var(--grid)" opacity=".5"><animateMotion dur="2s" begin="-1.4s" repeatCount="indefinite"><mpath href="#path_grid_imp"/></animateMotion></circle>
+        </g>
+        <g id="parts_grid_exp" class="particles grid" opacity="0">
+          <circle r="5" fill="var(--grid)"><animateMotion dur="2s" repeatCount="indefinite"><mpath href="#path_grid_exp"/></animateMotion></circle>
+          <circle r="4" fill="var(--grid)" opacity=".7"><animateMotion dur="2s" begin="-0.7s" repeatCount="indefinite"><mpath href="#path_grid_exp"/></animateMotion></circle>
+          <circle r="3" fill="var(--grid)" opacity=".5"><animateMotion dur="2s" begin="-1.4s" repeatCount="indefinite"><mpath href="#path_grid_exp"/></animateMotion></circle>
+        </g>
+        <g id="parts_batt_chg" class="particles battery" opacity="0">
+          <circle r="5" fill="var(--battery)"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#path_batt_chg"/></animateMotion></circle>
+          <circle r="4" fill="var(--battery)" opacity=".7"><animateMotion dur="1.8s" begin="-0.6s" repeatCount="indefinite"><mpath href="#path_batt_chg"/></animateMotion></circle>
+          <circle r="3" fill="var(--battery)" opacity=".5"><animateMotion dur="1.8s" begin="-1.2s" repeatCount="indefinite"><mpath href="#path_batt_chg"/></animateMotion></circle>
+        </g>
+        <g id="parts_batt_dis" class="particles battery" opacity="0">
+          <circle r="5" fill="var(--battery)"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#path_batt_dis"/></animateMotion></circle>
+          <circle r="4" fill="var(--battery)" opacity=".7"><animateMotion dur="1.8s" begin="-0.6s" repeatCount="indefinite"><mpath href="#path_batt_dis"/></animateMotion></circle>
+          <circle r="3" fill="var(--battery)" opacity=".5"><animateMotion dur="1.8s" begin="-1.2s" repeatCount="indefinite"><mpath href="#path_batt_dis"/></animateMotion></circle>
+        </g>
+
+        <!-- ─── PV: sun + tilted solar panel array (top) ─── -->
+        <g id="node_pv_g" class="scene-node pv" transform="translate(450 90)">
+          <!-- sun -->
+          <g id="sun_group" transform="translate(-100 -10)">
+            <g id="sun_rays" opacity=".6">
+              <g stroke="var(--pv)" stroke-width="2.5" stroke-linecap="round">
+                <line x1="0" y1="-30" x2="0" y2="-40"/>
+                <line x1="0" y1="30" x2="0" y2="40"/>
+                <line x1="-30" y1="0" x2="-40" y2="0"/>
+                <line x1="30" y1="0" x2="40" y2="0"/>
+                <line x1="-21" y1="-21" x2="-28" y2="-28"/>
+                <line x1="21" y1="-21" x2="28" y2="-28"/>
+                <line x1="-21" y1="21" x2="-28" y2="28"/>
+                <line x1="21" y1="21" x2="28" y2="28"/>
+              </g>
+              <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="60s" repeatCount="indefinite"/>
+            </g>
+            <circle cx="0" cy="0" r="18" fill="url(#sun-grad)"/>
+            <circle cx="0" cy="0" r="18" fill="none" stroke="var(--pv)" stroke-width="1" opacity=".5"/>
+          </g>
+          <!-- tilted solar panel (parallelogram) -->
+          <g id="panel_group" transform="translate(0 20)">
+            <path d="M -90 -20 L 90 -20 L 110 50 L -110 50 Z" fill="url(#panel-grad)" stroke="var(--pv)" stroke-width="1.5"/>
+            <!-- cell grid lines -->
+            <g stroke="var(--pv)" stroke-width=".6" opacity=".55" fill="none">
+              <line x1="-63" y1="-20" x2="-77" y2="50"/>
+              <line x1="-36" y1="-20" x2="-44" y2="50"/>
+              <line x1="-9" y1="-20" x2="-11" y2="50"/>
+              <line x1="18" y1="-20" x2="22" y2="50"/>
+              <line x1="45" y1="-20" x2="55" y2="50"/>
+              <line x1="72" y1="-20" x2="88" y2="50"/>
+              <line x1="-95" y1="3" x2="97" y2="3"/>
+              <line x1="-102" y1="26" x2="104" y2="26"/>
+            </g>
+            <!-- panel frame highlight -->
+            <path d="M -90 -20 L 90 -20" stroke="var(--pv)" stroke-width="2" opacity=".8"/>
+          </g>
+          <!-- label -->
+          <text class="scene-label" y="100">SOLAR</text>
+          <text class="scene-value" y="124" id="svg_pv">0 W</text>
+          <text class="scene-sub" y="142" id="svg_pv_sub">—</text>
+        </g>
+
+        <!-- ─── House (left) ─── -->
+        <g id="node_load_g" class="scene-node load" transform="translate(140 340)">
+          <!-- chimney -->
+          <rect x="-55" y="-75" width="14" height="30" fill="#2a3850" stroke="var(--load)" stroke-width="1.2"/>
+          <!-- roof -->
+          <path d="M -75 -40 L 0 -80 L 75 -40 Z" fill="#2a3850" stroke="var(--load)" stroke-width="1.5"/>
+          <!-- body -->
+          <rect x="-65" y="-40" width="130" height="80" fill="#1c2534" stroke="var(--load)" stroke-width="1.5"/>
+          <!-- door -->
+          <rect x="-18" y="-5" width="36" height="45" fill="#0f1520" stroke="var(--load)" stroke-width="1"/>
+          <circle cx="12" cy="20" r="1.5" fill="var(--load)"/>
+          <!-- windows -->
+          <rect id="window_l" x="-55" y="-25" width="22" height="22" fill="#0f1520" stroke="var(--load)" stroke-width="1"/>
+          <rect id="window_r" x="33" y="-25" width="22" height="22" fill="#0f1520" stroke="var(--load)" stroke-width="1"/>
+          <line x1="-44" y1="-25" x2="-44" y2="-3" stroke="var(--load)" stroke-width=".5"/>
+          <line x1="-55" y1="-14" x2="-33" y2="-14" stroke="var(--load)" stroke-width=".5"/>
+          <line x1="44" y1="-25" x2="44" y2="-3" stroke="var(--load)" stroke-width=".5"/>
+          <line x1="33" y1="-14" x2="55" y2="-14" stroke="var(--load)" stroke-width=".5"/>
+          <!-- label -->
+          <text class="scene-label" y="65">HOUSE</text>
+          <text class="scene-value" y="89" id="svg_load">0 W</text>
+          <text class="scene-sub" y="107" id="svg_load_sub">load</text>
+        </g>
+
+        <!-- ─── Grid pylon (right) ─── -->
+        <g id="node_grid_g" class="scene-node grid" transform="translate(760 340)">
+          <!-- pylon lattice -->
+          <path d="M -40 40 L -18 -70 L 18 -70 L 40 40 Z" fill="none" stroke="var(--grid)" stroke-width="2"/>
+          <line x1="-40" y1="40" x2="18" y2="-70" stroke="var(--grid)" stroke-width="1" opacity=".5"/>
+          <line x1="40" y1="40" x2="-18" y2="-70" stroke="var(--grid)" stroke-width="1" opacity=".5"/>
+          <line x1="-30" y1="-5" x2="30" y2="-5" stroke="var(--grid)" stroke-width="1"/>
+          <line x1="-27" y1="-20" x2="27" y2="-20" stroke="var(--grid)" stroke-width="1"/>
+          <!-- crossarms with insulators -->
+          <line x1="-55" y1="-45" x2="55" y2="-45" stroke="var(--grid)" stroke-width="2"/>
+          <line x1="-45" y1="-62" x2="45" y2="-62" stroke="var(--grid)" stroke-width="2"/>
+          <circle cx="-50" cy="-45" r="2.5" fill="var(--grid)"/>
+          <circle cx="50" cy="-45" r="2.5" fill="var(--grid)"/>
+          <circle cx="0" cy="-45" r="2.5" fill="var(--grid)"/>
+          <circle cx="-40" cy="-62" r="2.5" fill="var(--grid)"/>
+          <circle cx="40" cy="-62" r="2.5" fill="var(--grid)"/>
+          <!-- base -->
+          <line x1="-50" y1="40" x2="50" y2="40" stroke="var(--grid)" stroke-width="2.5"/>
+          <!-- label -->
+          <text class="scene-label" y="65">GRID</text>
+          <text class="scene-value" y="89" id="svg_grid">0 W</text>
+          <text class="scene-sub" y="107" id="svg_grid_sub">—</text>
+        </g>
+
+        <!-- ─── Battery pack (bottom center) ─── -->
+        <g id="node_batt_g" class="scene-node battery" transform="translate(450 480)">
+          <!-- terminals -->
+          <rect x="-18" y="-50" width="10" height="6" fill="var(--battery)" opacity=".7"/>
+          <rect x="8" y="-50" width="10" height="6" fill="var(--battery)" opacity=".7"/>
+          <!-- body -->
+          <rect x="-50" y="-45" width="100" height="70" rx="6" fill="url(#battery-grad)" stroke="var(--battery)" stroke-width="1.8"/>
+          <!-- fill: height animates based on SoC -->
+          <rect id="batt_fill_svg" x="-46" y="21" width="92" height="0" fill="url(#battery-fill-grad)" opacity=".75" rx="4"/>
+          <!-- internal cells divider -->
+          <line x1="-50" y1="-10" x2="50" y2="-10" stroke="var(--battery)" stroke-width=".5" opacity=".3"/>
+          <line x1="-50" y1="8" x2="50" y2="8" stroke="var(--battery)" stroke-width=".5" opacity=".3"/>
+          <!-- lightning bolt in center -->
+          <path d="M -5 -15 L 5 -15 L 0 -2 L 7 -2 L -5 15 L 0 2 L -7 2 Z" fill="var(--battery)" opacity=".85"/>
+          <!-- label -->
+          <text class="scene-label" y="50">BATTERY</text>
+          <text class="scene-value" y="74" id="svg_bat">— %</text>
+          <text class="scene-sub" y="92" id="svg_bat_sub">—</text>
+        </g>
+
+        <!-- ─── Inverter hub (center) ─── -->
+        <g id="node_inv_g" transform="translate(450 310)">
+          <!-- glow halo -->
+          <circle cx="0" cy="0" r="70" fill="url(#hub-glow2)"/>
+          <!-- body -->
+          <rect x="-50" y="-40" width="100" height="80" rx="10" fill="url(#inverter-grad)" stroke="var(--line)" stroke-width="1.5"/>
+          <!-- screen -->
+          <rect x="-42" y="-32" width="84" height="26" rx="3" fill="#0b0f14" stroke="var(--pv)" stroke-width=".5" opacity=".9"/>
+          <text x="0" y="-13" class="scene-screen" id="inv_screen_mode">IDLE</text>
+          <!-- vents -->
+          <g stroke="var(--line)" stroke-width="1.5">
+            <line x1="-38" y1="12" x2="38" y2="12"/>
+            <line x1="-38" y1="20" x2="38" y2="20"/>
+            <line x1="-38" y1="28" x2="38" y2="28"/>
+          </g>
+          <!-- status LED -->
+          <circle id="inv_led" cx="40" cy="-32" r="2.5" fill="var(--battery)">
+            <animate attributeName="opacity" values="1;.3;1" dur="2s" repeatCount="indefinite"/>
+          </circle>
+          <!-- label -->
+          <text class="scene-sub" y="55">INVERTER</text>
+        </g>
+      </svg>
+          <text class="sub" y="36">INVERTER</text>
+        </g>
+
+        <!-- PV node (top) -->
+        <g class="flow-node pv" id="node_pv" transform="translate(300 60)">
+          <rect class="bg" x="-75" y="-55" width="150" height="100" rx="14"/>
+          <svg x="-10" y="-46" width="20" height="20" viewBox="0 0 24 24" class="i icon">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+          <text class="label" y="-11">PV</text>
+          <text class="value" y="13"  id="svg_pv">0 W</text>
+          <text class="sub"   y="32"  id="svg_pv_sub">—</text>
+        </g>
+
+        <!-- Grid node (right) -->
+        <g class="flow-node grid" id="node_grid" transform="translate(500 210)">
+          <rect class="bg" x="-70" y="-50" width="140" height="100" rx="14"/>
+          <svg x="-10" y="-40" width="20" height="20" viewBox="0 0 24 24" class="i icon">
+            <path d="M9 2 7 7h10l-2-5M9 22l-2-5h10l-2 5M12 7v10M4 7h16M4 17h16"/>
+          </svg>
+          <text class="label" y="-5">GRID</text>
+          <text class="value" y="18" id="svg_grid">— W</text>
+          <text class="sub"   y="37" id="svg_grid_sub">—</text>
+        </g>
+
+        <!-- Battery node (bottom) -->
+        <g class="flow-node battery" id="node_batt" transform="translate(300 365)">
+          <rect class="bg" x="-75" y="-45" width="150" height="100" rx="14"/>
+          <svg x="-10" y="-36" width="20" height="20" viewBox="0 0 24 24" class="i icon">
+            <rect x="3" y="7" width="15" height="10" rx="2"/>
+            <path d="M21 10v4"/>
+            <rect id="batt_fill_svg" x="5" y="9" width="11" height="6" fill="currentColor" stroke="none" rx="1"/>
+          </svg>
+          <text class="label" y="-1">BATTERY</text>
+          <text class="value" y="22" id="svg_bat">— %</text>
+          <text class="sub"   y="41" id="svg_bat_sub">—</text>
+        </g>
+
+        <!-- Load node (left) -->
+        <g class="flow-node load" id="node_load" transform="translate(100 210)">
+          <rect class="bg" x="-70" y="-50" width="140" height="100" rx="14"/>
+          <svg x="-10" y="-40" width="20" height="20" viewBox="0 0 24 24" class="i icon">
+            <path d="m3 12 9-9 9 9M5 10v10h14V10"/>
+            <path d="M9 20v-6h6v6"/>
+          </svg>
+          <text class="label" y="-5">LOAD</text>
+          <text class="value" y="18" id="svg_load">— W</text>
+          <text class="sub"   y="37" id="svg_load_sub">house</text>
+        </g>
+      </svg>
+    </section>
+
+    <!-- RIGHT: Stats stack -->
+    <div style="display:flex;flex-direction:column;gap:16px">
+
+      <section class="card">
+        <h2>
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          Now
+        </h2>
+        <div class="summary">
+          <div class="stat pv">
+            <div class="top">
+              <span class="label">PV</span>
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            </div>
+            <div><span class="val" id="pv">—</span><span class="unit">W</span></div>
+            <div class="sub" id="pv_sub">—</div>
+          </div>
+          <div class="stat load">
+            <div class="top">
+              <span class="label">Load</span>
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 12 9-9 9 9M5 10v10h14V10"/></svg>
+            </div>
+            <div><span class="val" id="load">—</span><span class="unit">W</span></div>
+            <div class="sub">house draw</div>
+          </div>
+          <div class="stat battery">
+            <div class="top">
+              <span class="label">Battery</span>
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="15" height="10" rx="2"/><path d="M21 10v4"/></svg>
+            </div>
+            <div><span class="val" id="soc">—</span><span class="unit">%</span></div>
+            <div class="batt-bar"><div class="batt-fill" id="batt_fill" style="width:0%"></div></div>
+            <div class="sub" id="bat_sub">—</div>
+          </div>
+          <div class="stat grid">
+            <div class="top">
+              <span class="label">Grid</span>
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2 7 7h10l-2-5M9 22l-2-5h10l-2 5M12 7v10M4 7h16M4 17h16"/></svg>
+            </div>
+            <div><span class="val" id="grid">—</span><span class="unit">W</span></div>
+            <div class="sub" id="grid_sub">—</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          Today & lifetime
+        </h2>
+        <div class="totals">
+          <div class="total">
+            <div class="label" style="color:var(--pv)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+              PV today
+            </div>
+            <div class="val" id="today">—<span class="u">kWh</span></div>
+          </div>
+          <div class="total">
+            <div class="label" style="color:var(--battery)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              Charged
+            </div>
+            <div class="val" id="bchgd">—<span class="u">kWh</span></div>
+          </div>
+          <div class="total">
+            <div class="label" style="color:var(--load)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+              Discharged
+            </div>
+            <div class="val" id="bdisd">—<span class="u">kWh</span></div>
+          </div>
+          <div class="total">
+            <div class="label" style="color:var(--grid)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 2v20"/><path d="m5 9 7-7 7 7"/></svg>
+              Lifetime
+            </div>
+            <div class="val" id="total">—<span class="u">kWh</span></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Battery deep-dive -->
+  <section class="card" style="margin-top:16px">
+    <h2>
+      <svg class="i" viewBox="0 0 24 24"><rect x="3" y="7" width="15" height="10" rx="2"/><path d="M21 10v4M7 12h7"/></svg>
+      Battery deep-dive
+    </h2>
+    <div class="bdd">
+      <div class="stat"><div class="top"><span class="label">Voltage</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z"/></svg></div><div><span class="val" id="bv">—</span><span class="unit">V</span></div></div>
+      <div class="stat"><div class="top"><span class="label">Current</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div><div><span class="val" id="bc">—</span><span class="unit">A</span></div></div>
+      <div class="stat"><div class="top"><span class="label">Temp</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg></div><div><span class="val" id="bt">—</span><span class="unit">°C</span></div></div>
+      <div class="stat"><div class="top"><span class="label">BMS max</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></div><div><span class="val" id="bmx">—</span><span class="unit">A</span></div></div>
+      <div class="stat"><div class="top"><span class="label">Charging</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--battery)"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div><div><span class="val" id="bchg">—</span><span class="unit">W</span></div></div>
+      <div class="stat"><div class="top"><span class="label">Discharging</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--load)"><path d="M12 5v14M5 12l7 7 7-7"/></svg></div><div><span class="val" id="bdis">—</span><span class="unit">W</span></div></div>
+      <div class="stat"><div class="top"><span class="label">Load power</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 12 9-9 9 9M5 10v10h14V10"/></svg></div><div><span class="val" id="bload">—</span><span class="unit">W</span></div></div>
+      <div class="stat"><div class="top"><span class="label">Inverter</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 10h2M7 14h2M15 8v8M15 12h4"/></svg></div><div><span class="val" id="binv">—</span><span class="unit">°C</span></div></div>
+    </div>
+  </section>
+
+  <!-- All device points -->
+  <section class="card" style="margin-top:16px">
+    <h2>
+      <svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      All device points
+      <div class="h-actions">
+        <input class="filter" id="filter" placeholder="filter: batt, mppt, grid, soc…" />
+      </div>
+    </h2>
+    <div class="pts-wrap">
+      <table class="pts-table" id="points_tbl">
+        <thead><tr><th>Point</th><th>Device</th><th class="r">Value</th></tr></thead>
+        <tbody id="points_body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="foot">
+    reads <span class="mono">/live</span> every 10s · metrics at <span class="mono">/metrics</span> · 
+    
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (n, d=0) => n==null||isNaN(n) ? "—" : Number(n).toLocaleString(undefined,{maximumFractionDigits:d});
+const absfmt = (n, d=0) => n==null||isNaN(n) ? "—" : fmt(Math.abs(n), d);
+
+function setFlow(lineId, active, reverse=false) {
+  const el = $(lineId);
+  if (!el) return;
+  el.classList.toggle("active", !!active);
+  el.classList.toggle("reverse", !!reverse);
+}
+function setNode(nodeId, active, extraClass="") {
+  const el = $(nodeId);
+  if (!el) return;
+  el.classList.toggle("active", !!active);
+  ["low","crit"].forEach(c => el.classList.toggle(c, c===extraClass));
+}
+
+function render(j) {
+  if (j.error) {
+    $("status").innerHTML = '<span class="dot"></span>error';
+    $("status").className = "pill err";
+    $("err_banner").style.display = "flex";
+    $("err_text").textContent = j.error;
+  } else {
+    $("status").innerHTML = '<span class="dot"></span>live';
+    $("status").className = "pill ok";
+    $("err_banner").style.display = "none";
+  }
+  const p = (j.live||[])[0];
+  if (!p) { $("plant").textContent = "no plants discovered yet"; return; }
+  $("plant").textContent = p.plant;
+
+  // Summary stats
+  const pv  = p.pv_power_w || 0;
+  const ld  = p.load_power_w || 0;
+  const gr  = p.grid_power_w || 0;
+  const bat = p.battery_power_w || 0;
+  const soc = p.battery_soc_pct;
+
+  $("pv").textContent    = fmt(pv);
+  $("load").textContent  = fmt(ld);
+  $("grid").textContent  = fmt(Math.abs(gr));
+  $("soc").textContent   = fmt(soc, 1);
+  $("today").innerHTML   = fmt(p.today_energy_kwh, 2) + '<span class="u">kWh</span>';
+  $("total").innerHTML   = fmt(p.total_energy_kwh, 1) + '<span class="u">kWh</span>';
+  $("pv_sub").textContent = p.temperature_c!=null ? `inverter ${fmt(p.temperature_c,1)}°C` : (pv>0 ? "producing" : "no sun");
+  $("bat_sub").textContent  = bat>0 ? `discharging ${fmt(bat)} W` : bat<0 ? `charging ${fmt(Math.abs(bat))} W` : "idle";
+  $("grid_sub").textContent = p.grid_frequency_hz!=null && p.grid_frequency_hz<10 ? "off-grid" : gr>0 ? "exporting" : gr<0 ? "importing" : "neutral";
+
+  // Battery SoC bar
+  if (soc != null) {
+    const fill = $("batt_fill");
+    fill.style.width = soc + "%";
+    fill.classList.toggle("low", soc<30);
+    fill.classList.toggle("crit", soc<15);
+  }
+
+  // Grid status pill
+  const f = p.grid_frequency_hz;
+  const gs = $("grid_status");
+  if (f == null) { gs.innerHTML = '<span class="dot"></span>grid: —'; gs.className = "pill"; }
+  else if (f < 10) { gs.innerHTML = '<svg class="i" viewBox="0 0 24 24"><path d="m4.93 4.93 14.14 14.14M9 9l6 6M12 2v4M12 18v4M4.93 19.07l4.24-4.24M19.07 4.93l-4.24 4.24"/></svg>off-grid'; gs.className = "pill warn"; }
+  else { gs.innerHTML = `<span class="dot"></span>grid: ${fmt(f,1)} Hz`; gs.className = "pill ok"; }
+
+  $("ts_text").textContent = new Date((j.last_update||0)*1000).toLocaleTimeString();
+
+  // ───── Flow diagram state ─────
+  const pts = p.points || {};
+  const chg = pts.battery_charging_power?.value || 0;
+  const dis = pts.battery_discharging_power?.value || 0;
+
+  // Node labels
+  $("svg_pv").textContent      = fmt(pv) + " W";
+  $("svg_pv_sub").textContent  = pv > 0 ? "producing" : "no sun";
+  $("svg_load").textContent    = fmt(ld) + " W";
+  $("svg_grid").textContent    = fmt(Math.abs(gr)) + " W";
+  $("svg_grid_sub").textContent= (f!=null && f<10) ? "disconnected" : gr>0 ? "exporting" : gr<0 ? "importing" : "idle";
+  $("svg_bat").textContent     = soc!=null ? fmt(soc,1) + " %" : "—";
+  $("svg_bat_sub").textContent = chg>0 ? `charging ${fmt(chg)} W` : dis>0 ? `discharging ${fmt(dis)} W` : "idle";
+
+  // Node active state + battery color by SoC
+  setNode("node_pv",   pv > 5);
+  setNode("node_load", ld > 5);
+  setNode("node_grid", f != null && f >= 10 && Math.abs(gr) > 5);
+  setNode("node_batt", chg > 5 || dis > 5, soc!=null && soc<15 ? "crit" : soc!=null && soc<30 ? "low" : "");
+
+  // Particles
+  const setP = (id, on) => { const el=$(id); if (el) el.style.opacity = on?1:0; };
+  setP("parts_pv",       pv > 5);
+  setP("parts_load",     ld > 5);
+  setP("parts_grid_imp", f != null && f >= 10 && gr < -5);
+  setP("parts_grid_exp", f != null && f >= 10 && gr > 5);
+  setP("parts_batt_chg", chg > 5);
+  setP("parts_batt_dis", dis > 5);
+
+  // Node active state uses new _g suffixed IDs now
+  const setSceneNode = (id, on, cls="") => { const el=$(id); if(!el) return;
+    el.classList.toggle("active", !!on);
+    ["low","crit"].forEach(c => el.classList.toggle(c, c===cls));
+  };
+  setSceneNode("node_pv_g",   pv > 5);
+  setSceneNode("node_load_g", ld > 5);
+  setSceneNode("node_grid_g", f != null && f >= 10 && Math.abs(gr) > 5);
+  setSceneNode("node_batt_g", chg > 5 || dis > 5, soc!=null && soc<15 ? "crit" : soc!=null && soc<30 ? "low" : "");
+
+  // Inverter screen text reflects current mode
+  const invScreen = $("inv_screen_mode");
+  if (invScreen) invScreen.textContent = (
+    pv > 100 && chg > 100 ? "PV→BATT"
+    : pv > 100 && ld > 100 && dis < 5 ? "PV→LOAD"
+    : pv > 100 && dis > 100 ? "PV+BATT"
+    : dis > 100 ? "BATT→LOAD"
+    : chg > 100 ? "CHARGING"
+    : (f==null || f<10) ? "OFF-GRID"
+    : "IDLE"
+  );
+
+
+  // Battery icon fill in SVG node
+  const bf = $("batt_fill_svg");
+  if (bf && soc != null) {
+    const maxH = 66;
+    const h = Math.max(0, (soc/100) * maxH);
+    bf.setAttribute("height", h);
+    bf.setAttribute("y", 21 - h);
+  }
+
+  // Mode pill
+  const mode =
+    pv > 100 && chg > 100 ? "☀ charging from PV"
+    : pv > 100 && dis > 100 ? "☀ PV + battery → load"
+    : pv > 100 ? "☀ solar"
+    : dis > 100 ? "🔋 battery → load"
+    : chg > 100 && (f==null||f<10) ? "generator charging"
+    : "idle";
+  $("flow_mode").textContent = mode;
+
+  // Battery deep-dive
+  const gp = (k, d=0) => pts[k] ? fmt(pts[k].value, d) : "—";
+  $("bv").textContent   = gp("battery_voltage", 1);
+  $("bc").textContent   = gp("battery_current", 1);
+  $("bt").textContent   = gp("battery_temperature", 1);
+  $("bchg").textContent = gp("battery_charging_power");
+  $("bdis").textContent = gp("battery_discharging_power");
+  $("bmx").textContent  = gp("max_charging_current_bms");
+  $("bload").textContent= gp("load_power");
+  $("binv").textContent = p.temperature_c != null ? fmt(p.temperature_c, 1) : "—";
+
+  $("bchgd").innerHTML = gp("battery_charge_today", 2) + '<span class="u">kWh</span>';
+  $("bdisd").innerHTML = gp("battery_discharge_today", 2) + '<span class="u">kWh</span>';
+
+  // All points table
+  const q = ($("filter").value || "").toLowerCase().trim();
+  const rows = Object.entries(pts)
+    .filter(([k,v]) => !q || k.includes(q) || (v.device||"").includes(q) || (v.name||"").toLowerCase().includes(q))
+    .sort(([a],[b]) => a.localeCompare(b));
+  $("points_body").innerHTML = rows.map(([k,v]) =>
+    `<tr>
+       <td>${v.name || k}</td>
+       <td class="dev">${v.device || ""}</td>
+       <td class="r">${fmt(v.value, 2)} <span class="unit">${v.unit || ""}</span></td>
+     </tr>`
+  ).join("") || '<tr><td colspan="3" style="padding:20px;text-align:center;color:var(--mute)">no match</td></tr>';
+}
+
+let last = null;
+async function tick() {
+  try {
+    const r = await fetch("/live", {cache:"no-store"});
+    last = await r.json();
+    render(last);
+  } catch(e) {
+    $("status").innerHTML = '<span class="dot"></span>offline';
+    $("status").className = "pill err";
+    $("err_banner").style.display = "flex";
+    $("err_text").textContent = String(e);
+  }
+}
+$("filter").addEventListener("input", () => last && render(last));
+tick();
+setInterval(tick, 10000);
+</script>
+</body>
+</html>

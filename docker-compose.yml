@@ -1,0 +1,52 @@
+# sungrow-solar-stack · docker-compose.yml
+#
+# Required env (see .env.example):
+#   ISC_USER, ISC_PASSWORD   — your iSolarCloud (app) credentials
+#   ISC_GATEWAY              — eu|com|au|hk|cn|in|auto (see docs/troubleshooting.md)
+#   UI_BIND                  — host IP:port the UI binds to (e.g. 192.168.1.10:8099)
+#                              use "127.0.0.1:8099" to keep it local-only
+#
+# Optional:
+#   SCRAPE_INTERVAL          — seconds between cloud polls (default 60)
+#   NETWORK_NAME             — docker network to join (default: sungrow-net)
+
+services:
+  sungrow-exporter:
+    image: python:3.12-slim
+    container_name: sungrow-exporter
+    restart: unless-stopped
+    networks: [sungrow]
+    env_file: .env
+    environment:
+      ISC_GATEWAY: ${ISC_GATEWAY:-auto}
+      SCRAPE_INTERVAL: "${SCRAPE_INTERVAL:-60}"
+    command:
+      - sh
+      - -c
+      - "pip install --quiet --no-cache-dir py-sungrow-isolarcloud prometheus-client aiohttp && exec python -u /app/exporter.py"
+    volumes:
+      - ./exporter/exporter.py:/app/exporter.py:ro
+    expose:
+      - "8099"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8099/live', timeout=5).status==200 else 1)"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 40s
+
+  solar-ui:
+    image: caddy:2-alpine
+    container_name: sungrow-solar-ui
+    restart: unless-stopped
+    depends_on: [sungrow-exporter]
+    networks: [sungrow]
+    ports:
+      - "${UI_BIND:-127.0.0.1:8099}:80"
+    volumes:
+      - ./ui/index.html:/usr/share/caddy/index.html:ro
+      - ./ui/Caddyfile:/etc/caddy/Caddyfile:ro
+
+networks:
+  sungrow:
+    name: ${NETWORK_NAME:-sungrow-net}

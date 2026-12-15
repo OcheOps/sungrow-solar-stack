@@ -1,0 +1,13 @@
+:80 {
+  encode gzip
+
+  @api path /live /metrics
+  handle @api {
+    reverse_proxy sungrow-exporter:8099
+  }
+
+  handle {
+    root * /usr/share/caddy
+    file_server
+  }
+}

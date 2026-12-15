@@ -1,0 +1,54 @@
+# Example Alertmanager config for sungrow-solar-stack.
+# Copy to alertmanager.yml and fill in your SMTP details.
+# Keep the password in secrets.d/smtp.pass (gitignored), NOT inline.
+#
+# Mount in your compose:
+#   volumes:
+#     - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+#     - ./alertmanager/secrets.d:/etc/alertmanager/secrets.d:ro
+
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: "email-smtp.us-east-1.amazonaws.com:587"   # or your provider
+  smtp_from: "no-reply@your-domain.example"
+  smtp_auth_username: "YOUR_SMTP_USERNAME"
+  smtp_auth_password_file: /etc/alertmanager/secrets.d/smtp.pass
+  smtp_require_tls: true
+
+route:
+  receiver: "default"
+  group_by: ["alertname", "instance"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+  routes:
+    - match_re: { alertname: "^(Sungrow|Solar|Grid).*" }
+      receiver: "email-oche"
+      repeat_interval: 6h
+
+receivers:
+  - name: "default"
+    # Replace with webhook_configs / slack_configs / etc. as desired.
+
+  - name: "email-oche"
+    email_configs:
+      - to: "you@example.com"
+        send_resolved: true
+        headers:
+          Subject: "[Solar] {{ .Status | toUpper }} {{ .GroupLabels.alertname }}"
+        html: |
+          <div style="font-family:system-ui,sans-serif;max-width:640px">
+            <h2 style="color:{{ if eq .Status \"firing\" }}#ef4444{{ else }}#22c55e{{ end }}">
+              {{ .Status | toUpper }}: {{ .GroupLabels.alertname }}
+            </h2>
+            {{ range .Alerts }}
+            <div style="border-left:3px solid #ccc;padding:8px 14px;margin:8px 0;background:#fafafa">
+              <div><b>{{ .Annotations.summary }}</b></div>
+              <div>{{ .Annotations.description }}</div>
+              <div style="color:#888;font-size:12px;margin-top:6px">
+                severity: {{ .Labels.severity }} · started: {{ .StartsAt.Format "2006-01-02 15:04 MST" }}
+              </div>
+            </div>
+            {{ end }}
+          </div>

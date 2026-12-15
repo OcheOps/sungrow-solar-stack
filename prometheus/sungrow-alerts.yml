@@ -1,0 +1,58 @@
+groups:
+  - name: sungrow_solar
+    rules:
+
+      # Exporter / data-ingest health
+      - alert: SungrowExporterDown
+        expr: up{job="sungrow"} == 0 or (time() - sungrow_last_scrape_success_timestamp) > 600
+        for: 5m
+        labels: {severity: critical, component: sungrow}
+        annotations:
+          summary: "Sungrow exporter not reporting"
+          description: "No fresh data from iSolarCloud for 10+ minutes."
+
+      # Battery
+      - alert: SungrowBatteryLow
+        expr: sungrow_battery_soc_percent < 20
+        for: 5m
+        labels: {severity: warning, component: battery}
+        annotations:
+          summary: "Battery low: {{ printf \"%.0f\" $value }}%"
+          description: "Battery SoC dropped below 20%. Charging source needed soon."
+
+      - alert: SungrowBatteryCritical
+        expr: sungrow_battery_soc_percent < 10
+        for: 2m
+        labels: {severity: critical, component: battery}
+        annotations:
+          summary: "Battery CRITICAL: {{ printf \"%.0f\" $value }}%"
+          description: "Battery SoC below 10%. System will shut down soon without charge."
+
+      # Inverter thermal
+      - alert: SungrowInverterHot
+        expr: sungrow_inverter_temperature_c > 70
+        for: 5m
+        labels: {severity: warning, component: inverter}
+        annotations:
+          summary: "Inverter running hot: {{ printf \"%.0f\" $value }}°C"
+          description: "Inverter temperature above 70°C for 5+ minutes."
+
+      # Grid presence transitions (NEPA on / off)
+      - alert: GridOutage
+        expr: sungrow_grid_frequency_hz < 10
+        for: 1m
+        labels: {severity: info, component: grid}
+        annotations:
+          summary: "Grid OFF (no light)"
+          description: "Grid frequency fell below 10 Hz — running off-grid on battery/PV."
+
+      # PV wake-up guard: during the 07:30-08:00 window on any plant,
+      # fire if PV output is still zero (cloudy/panels down/inverter wake-up fail).
+      # hour()/minute() are UTC — Nigeria is UTC+1, so WAT 7:30 = UTC 6:30.
+      - alert: SungrowPVNotWokeUp
+        expr: sungrow_pv_power_watts < 20 and on() (hour() == 6 and minute() >= 30)
+        for: 5m
+        labels: {severity: warning, component: pv}
+        annotations:
+          summary: "PV not producing by 07:30 WAT"
+          description: "Inverter has not started producing by morning window — check panels/inverter."
