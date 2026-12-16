@@ -20,12 +20,26 @@ services:
     environment:
       ISC_GATEWAY: ${ISC_GATEWAY:-auto}
       SCRAPE_INTERVAL: "${SCRAPE_INTERVAL:-60}"
+      # Everything below is optional — see .env.example
+      PROM_URL: ${PROM_URL:-}
+      BATTERY_KWH: ${BATTERY_KWH:-}
+      BATTERY_NAMEPLATE_KWH: ${BATTERY_NAMEPLATE_KWH:-}
+      RESERVE_SOC: ${RESERVE_SOC:-10}
+      UTC_OFFSET_HOURS: ${UTC_OFFSET_HOURS:-0}
+      LAT: ${LAT:-}
+      LON: ${LON:-}
+      GEN_COST_PER_KWH: ${GEN_COST_PER_KWH:-}
+      CURRENCY_SYMBOL: ${CURRENCY_SYMBOL:-}
+      GRID_NAME: ${GRID_NAME:-Grid}
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+      DASHBOARD_URL: ${DASHBOARD_URL:-}
     command:
       - sh
       - -c
       - "pip install --quiet --no-cache-dir py-sungrow-isolarcloud prometheus-client aiohttp && exec python -u /app/exporter.py"
     volumes:
-      - ./exporter/exporter.py:/app/exporter.py:ro
+      - ./exporter:/app:ro
     expose:
       - "8099"
     healthcheck:
@@ -45,6 +59,8 @@ services:
       - "${UI_BIND:-127.0.0.1:8099}:80"
     volumes:
       - ./ui/index.html:/usr/share/caddy/index.html:ro
+      - ./ui/manifest.webmanifest:/usr/share/caddy/manifest.webmanifest:ro
+      - ./ui/icon.svg:/usr/share/caddy/icon.svg:ro
       - ./ui/Caddyfile:/etc/caddy/Caddyfile:ro
 
 networks:

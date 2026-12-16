@@ -3,18 +3,68 @@
 Sungrow iSolarCloud exporter — mobile/web-app path via py-sungrow-isolarcloud.
 Exposes :8099/metrics (Prometheus) and :8099/live (JSON for UI).
 """
-import asyncio, json, os, threading, time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import asyncio, json, os, threading, time, urllib.parse, urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import aiohttp
 from py_sungrow_isolarcloud import ISolarCloudClient, GATEWAY_AUTO
 from prometheus_client import Gauge, generate_latest, CONTENT_TYPE_LATEST
+
+import insights
 
 USER     = os.environ["ISC_USER"]
 PASSWORD = os.environ["ISC_PASSWORD"]
 GATEWAY  = os.environ.get("ISC_GATEWAY", GATEWAY_AUTO)   # eu|com|au|hk|cn|in|auto
 INTERVAL = int(os.environ.get("SCRAPE_INTERVAL", "60"))
 LANG     = os.environ.get("ISC_LANG", "_en_US")
+
+
+PROM_URL    = os.environ.get("PROM_URL", "").rstrip("/")
+BATTERY_KWH = float(os.environ.get("BATTERY_KWH", "0") or 0)
+
+
+def _prom_range(expr, start, end, step):
+    q = urllib.parse.urlencode({"query": expr, "start": start, "end": end, "step": step})
+    with urllib.request.urlopen(f"{PROM_URL}/api/v1/query_range?{q}", timeout=10) as r:
+        res = json.loads(r.read()).get("data", {}).get("result", [])
+    if not res:
+        return {}
+    return {int(float(t)): float(v) for t, v in res[0]["values"]}
+
+
+def build_history(hours=26):
+    if not PROM_URL:
+        return {"enabled": False}
+    end = int(time.time())
+    start = end - hours * 3600
+    step = 300
+    exprs = {
+        "pv":   "sungrow_pv_power_watts",
+        "load": "sungrow_load_power_watts",
+        "soc":  "sungrow_battery_soc_percent",
+        "grid": "sungrow_grid_frequency_hz",
+    }
+    data = {k: _prom_range(v, start, end, step) for k, v in exprs.items()}
+    ts = sorted(set().union(*[d.keys() for d in data.values()]))
+    out = {"enabled": True, "step": step, "t": ts}
+    for k, d in data.items():
+        out[k] = [d.get(t) for t in ts]
+    # grid on/off "since" at 1-minute resolution
+    g = _prom_range("sungrow_grid_frequency_hz", start, end, 60)
+    out["grid_since"] = None
+    out["grid_since_exact"] = False
+    if g:
+        gts = sorted(g)
+        cur = g[gts[-1]] >= 10
+        since = gts[0]
+        for t in reversed(gts):
+            if (g[t] >= 10) != cur:
+                out["grid_since_exact"] = True
+                break
+            since = t
+        out["grid_on"] = cur
+        out["grid_since"] = since
+    return out
 
 STATE = {"last_update": 0, "live": [], "error": None, "gateway": GATEWAY}
 LOCK = threading.Lock()
@@ -174,6 +224,12 @@ async def scraper_loop():
                             STATE["last_update"] = time.time()
                             STATE["error"] = None
                         print(f"[scraper] ok, {len(snaps)} plant(s)", flush=True)
+                        if snaps:
+                            try:
+                                await asyncio.to_thread(insights.NOTIFIER.observe, snaps[0],
+                                                        insights.effective_battery_kwh(BATTERY_KWH))
+                            except Exception as e:
+                                print(f"[notify] observe failed: {e}", flush=True)
                     except Exception as e:
                         print(f"[scraper] scrape error, will re-login: {e}", flush=True)
                         with LOCK: STATE["error"] = f"scrape: {e}"
@@ -206,12 +262,31 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Type", CONTENT_TYPE_LATEST)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers(); self.wfile.write(body)
+        elif self.path.startswith("/stats"):
+            try:
+                payload = insights.cached("stats", 600, insights.build_stats)
+            except Exception as e:
+                payload = {"enabled": False, "error": str(e)}
+            self._json(200, payload)
+        elif self.path.startswith("/forecast"):
+            try:
+                payload = insights.forecast()
+            except Exception as e:
+                payload = {"enabled": False, "error": str(e)}
+            self._json(200, payload)
+        elif self.path.startswith("/history"):
+            try:
+                payload = build_history()
+            except Exception as e:
+                payload = {"enabled": False, "error": str(e)}
+            self._json(200, payload)
         elif self.path.startswith("/live"):
             with LOCK:
                 self._json(200, {
                     "last_update": STATE["last_update"],
                     "error": STATE["error"],
                     "gateway": STATE["gateway"],
+                    "battery_kwh": insights.effective_battery_kwh(BATTERY_KWH),
                     "live": STATE["live"],
                 })
         elif self.path == "/":
@@ -226,4 +301,4 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     threading.Thread(target=_run_async, daemon=True).start()
     print(f"sungrow-exporter listening on :8099 gateway={GATEWAY} interval={INTERVAL}s", flush=True)
-    HTTPServer(("0.0.0.0", 8099), H).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", 8099), H).serve_forever()

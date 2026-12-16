@@ -1,7 +1,7 @@
 :80 {
   encode gzip
 
-  @api path /live /metrics
+  @api path /live /metrics /history /stats /forecast
   handle @api {
     reverse_proxy sungrow-exporter:8099
   }

@@ -1,0 +1,13 @@
+{
+  "name": "Home Solar",
+  "short_name": "Solar",
+  "description": "Home power at a glance",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f2f6f1",
+  "theme_color": "#15803d",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

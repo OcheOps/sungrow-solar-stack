@@ -60,3 +60,15 @@ Device-level (every raw point reported by your inverter):
 ## Supported inverters
 
 Any Sungrow residential/hybrid with the iSolarCloud dongle (WiNet-S, WiNet-S2, EMS-class, EyeSS). Verified on SH-RT series. Should work on SG-RS strings and SH-RS hybrids. The exporter doesn't care about the dongle — it talks to the cloud directly.
+
+## HTTP endpoints (exporter)
+
+| Path | What |
+|---|---|
+| `/metrics` | Prometheus metrics |
+| `/live` | Current snapshot JSON (+ learned `battery_kwh`) |
+| `/history` | Last ~26h at 5-min resolution + grid on/off "since" (needs `PROM_URL`) |
+| `/stats` | Per-day totals (solar, load, grid hours, savings), outage log, battery capacity trend (cached 10 min) |
+| `/forecast` | 3-day solar outlook calibrated to your own production (needs `LAT`/`LON`, cached 1h) |
+
+All are proxied by the Caddy UI container, so the page only talks to its own origin.

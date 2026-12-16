@@ -24,14 +24,14 @@ route:
 
   routes:
     - match_re: { alertname: "^(Sungrow|Solar|Grid).*" }
-      receiver: "email-oche"
+      receiver: "email-family"
       repeat_interval: 6h
 
 receivers:
   - name: "default"
     # Replace with webhook_configs / slack_configs / etc. as desired.
 
-  - name: "email-oche"
+  - name: "email-family"
     email_configs:
       - to: "you@example.com"
         send_resolved: true

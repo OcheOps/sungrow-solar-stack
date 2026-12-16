@@ -33,3 +33,22 @@ Includes: PV generated today, battery charged/discharged, grid import/export, pe
 - One when grid returns (`[Solar] RESOLVED GridOutage`)
 
 For Nigerian power ("NEPA on/off"), this means you get an email the moment light comes back. Useful.
+
+## Push notifications (ntfy)
+
+The exporter can push family-friendly messages straight to phones through [ntfy](https://ntfy.sh) — free, no phone number or account needed. Set `NTFY_URL` and `NTFY_TOPIC` in `.env` (use a long random topic; anyone who knows it can subscribe). The dashboard shows a setup card with the topic once configured.
+
+| When | Message |
+|---|---|
+| Grid drops (stable for 2 polls) | "Grid has gone off — We're running on battery now (84%, about 9h left at current use)." |
+| Grid returns | "Grid is back — Power came back at 7:40 PM. It was off for 3h 20m." |
+| Battery crosses 40% / 20% while discharging | "Battery at 40% — go easy on heavy appliances." |
+| Battery reaches 99% with sun still shining | "Battery is full — good time for laundry, ironing or pumping water." |
+| 07:00 local | Today's solar outlook + expected kWh |
+| 21:00 local | Today's summary: solar made, money saved, grid hours, battery % |
+
+Self-hosted ntfy + iPhone: set `upstream-base-url: "https://ntfy.sh"` in your ntfy server config, otherwise iOS only receives messages while the app is open.
+
+## Monthly report
+
+`scripts/monthly.py` emails an HTML report for the previous month (or `monthly.py 2026-11` for a specific one) and posts a short ntfy note. It reads everything from the exporter's `/stats` endpoint.
